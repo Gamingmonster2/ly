@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Halo Greybox Prototype</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #05050a;
+            color: #fff;
+            user-select: none;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
+            padding: 20px;
+        }
+
+        /* Top Bar */
+        .hud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: auto;
+        }
+
+        .hud-panel {
+            background: rgba(10, 25, 40, 0.75);
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+            border-radius: 8px;
+            padding: 12px 20px;
+            backdrop-filter: blur(5px);
+        }
+
+        .hud-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #00f0ff;
+            margin-bottom: 4px;
+            font-weight: bold;
+        }
+
+        .hud-value {
+            font-size: 24px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+        /* Reticle */
+        #reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(0, 240, 255, 0.4);
+            border-radius: 50%;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #reticle::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background-color: #00f0ff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #00f0ff;
+        }
+
+        /* Bottom Controls / Prompt */
+        .hud-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+        }
+
+        .controls-card {
+            background: rgba(10, 20, 30, 0.85);
+            border-left: 4px solid #00f0ff;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+            max-width: 300px;
+            pointer-events: auto;
+        }
+
+        .controls-card h3 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #00f0ff;
+            text-transform: uppercase;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 12px;
+            font-family: monospace;
+        }
+
+        .control-key {
+            background: #00f0ff;
+            color: #05050a;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+
+        /* Action Prompt */
+        #action-prompt {
+            position: absolute;
+            bottom: 25%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 165, 0, 0.85);
+            border: 2px solid #ffa500;
+            box-shadow: 0 0 15px rgba(255, 165, 0, 0.5);
+            color: #fff;
+            padding: 12px 25px;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            animation: pulse 1.5s infinite;
+            display: none;
+        }
+
+        /* Speedometer */
+        #speedometer-panel {
+            display: none;
+        }
+
+        @keyframes pulse {
+            0% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.05); }
+            100% { transform: translateX(-50%) scale(1); }
+        }
+
+        /* Loading Screen */
+        #loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #0a1525 0%, #02050a 100%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .loader-spinner {
+            width: 80px;
+            height: 80px;
+            border: 4px solid rgba(0, 240, 255, 0.1);
+            border-left-color: #00f0ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+        }
+
+        .loader-text {
+            margin-top: 25px;
+            font-size: 18px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: #00f0ff;
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+        }
+
+        .loader-subtext {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #88a0b0;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Cross-platform Interaction Prompt Overlay */
+        #click-to-play {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .play-btn {
+            background: #00f0ff;
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-radius: 5px;
+            box-shadow: 0 0 25px #00f0ff;
+            transition: all 0.2s;
+        }
+
+        .play-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 35px #00f0ff;
+        }
+    </style>
+    <!-- Three.js and GLTFLoader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="loader-spinner"></div>
+        <div class="loader-text" id="loader-status">Loading Sandbox...</div>
+        <div class="loader-subtext">Preparing environment and shaders</div>
+    </div>
+
+    <div id="click-to-play" style="display: none;">
+        <button class="play-btn">Click to Start Prototype</button>
+        <p style="color: #88a0b0; margin-top: 15px; font-size: 14px;">Locks mouse cursor for standard FPS/TPS controls</p>
+    </div>
+
+    <div id="ui-layer">
+        <!-- Top HUD -->
+        <div class="hud-header">
+            <div class="hud-panel">
+                <div class="hud-title">Shield / Integrity</div>
+                <div class="hud-value" style="color: #00f0ff;" id="shield-val">100%</div>
+            </div>
+            <div class="hud-panel" id="speedometer-panel">
+                <div class="hud-title">Vehicle Velocity</div>
+                <div class="hud-value" style="color: #ffa500;" id="speed-val">0 KM/H</div>
+            </div>
+            <div class="hud-panel">
+                <div class="hud-title">Active Mode</div>
+                <div class="hud-value" id="mode-val" style="color: #00ff66;">FOOT</div>
+            </div>
+        </div>
+
+        <!-- Center Reticle -->
+        <div id="reticle"></div>
+
+        <!-- Action Prompt -->
+        <div id="action-prompt">Press [E] to Board Vehicle</div>
+
+        <!-- Bottom HUD -->
+        <div class="hud-footer">
+            <div class="controls-card">
+                <h3>Movement Controls</h3>
+                <div class="control-row"><span>Move Forward/Back</span><span class="control-key">W / S</span></div>
+                <div class="control-row"><span>Strafe Left/Right</span><span class="control-key">A / D</span></div>
+                <div class="control-row"><span>Jump / Thruster</span><span class="control-key">SPACE</span></div>
+                <div class="control-row"><span>Sprint</span><span class="control-key">L-SHIFT</span></div>
+                <div class="control-row"><span>Enter/Exit Vehicle</span><span class="control-key">E</span></div>
+            </div>
+            <div class="controls-card" style="border-left-color: #ffa500;">
+                <h3>Prototype Status</h3>
+                <div class="control-row" style="color: #ffa500;"><span>Map Source:</span><span id="map-status">Fallback Arena</span></div>
+                <div class="control-row"><span>Physics Mode:</span><span>Ray-Mesh Hybrid</span></div>
+                <div class="control-row"><span>Target FPS:</span><span>60 FPS</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        // --- Game Config & State ---
+        const CONFIG = {
+            gravity: 28.0,
+            playerSpeed: 10.0,
+            playerSprintSpeed: 16.0,
+            playerJumpForce: 12.0,
+            playerHeight: 2.0,
+            playerRadius: 0.6,
+            vehicleMaxSpeed: 25.0,
+            vehicleAcceleration: 15.0,
+            vehicleSteeringSpeed: 2.0,
+            vehicleDeceleration: 5.0,
+            spawnPoint: new THREE.Vector3(0, 15, 0) // Will fall back or be corrected by terrain height
+        };
+
+        const state = {
+            mode: 'foot', // 'foot' or 'driving'
+            player: {
+                position: new THREE.Vector3(),
+                velocity: new THREE.Vector3(),
+                rotationY: 0,
+                onGround: false,
+                mesh: null
+            },
+            vehicle: {
+                position: new THREE.Vector3(12, 5, -8),
+                velocity: new THREE.Vector3(),
+                speed: 0,
+                heading: 0,
+                steering: 0,
+                mesh: null,
+                wheels: []
+            },
+            camera: {
+                yaw: 0,
+                pitch: -0.2,
+                distance: 6.0,
+                height: 1.8
+            },
+            keys: {},
+            collidables: [],
+            audioInitialized: false,
+            audioCtx: null,
+            sounds: {}
+        };
+
+        // --- Three.js Setup ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a1525, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        container.appendChild(renderer.domElement);
+
+        // --- Lighting ---
+        const ambientLight = new THREE.AmbientLight(0x1a2b4c, 0.8);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffe5cc, 1.2);
+        sunLight.position.set(50, 100, 30);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 250;
+        const d = 80;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        // Secondary rim light for sci-fi atmosphere
+        const rimLight = new THREE.DirectionalLight(0x00f0ff, 0.6);
+        rimLight.position.set(-50, 30, -30);
+        scene.add(rimLight);
+
+        // --- Procedural Skybox ---
+        const skyGeo = new THREE.SphereGeometry(500, 32, 15);
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: {
+                topColor: { value: new THREE.Color(0x030712) },
+                bottomColor: { value: new THREE.Color(0x0d1e36) },
+                offset: { value: 33 },
+                exponent: { value: 0.6 }
+            },
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPosition.xyz;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 topColor;
+                uniform vec3 bottomColor;
+                uniform float offset;
+                uniform float exponent;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition + offset).y;
+                    gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+                }
+            `,
+            side: THREE.BackSide
+        });
+        const sky = new THREE.Mesh(skyGeo, skyMat);
+        scene.add(sky);
+
+        // --- Audio System (Web Audio API Synthesizer) ---
+        function initAudio() {
+            if (state.audioInitialized) return;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            state.audioCtx = new AudioContext();
+            state.audioInitialized = true;
+
+            // Setup continuous engine sound synthesis
+            const engineOsc = state.audioCtx.createOscillator();
+            const engineGain = state.audioCtx.createGain();
+            const engineFilter = state.audioCtx.createBiquadFilter();
+
+            engineOsc.type = 'sawtooth';
+            engineOsc.frequency.setValueAtTime(45, state.audioCtx.currentTime);
+            
+            engineFilter.type = 'lowpass';
+            engineFilter.frequency.setValueAtTime(120, state.audioCtx.currentTime);
+
+            engineGain.gain.setValueAtTime(0, state.audioCtx.currentTime); // Start silent
+
+            engineOsc.connect(engineFilter);
+            engineFilter.connect(engineGain);
+            engineGain.connect(state.audioCtx.destination);
+            engineOsc.start();
+
+            state.sounds.engineNode = { osc: engineOsc, gain: engineGain, filter: engineFilter };
+        }
+
+        function playJumpSound() {
+            if (!state.audioInitialized) return;
+            const ctx = state.audioCtx;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(150, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.15);
+            
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.2);
+        }
+
+        function playEngineSound(speedRatio) {
+            if (!state.audioInitialized || !state.sounds.engineNode) return;
+            const node = state.sounds.engineNode;
+            if (state.mode === 'driving') {
+                node.gain.gain.setTargetAtTime(0.12, state.audioCtx.currentTime, 0.1);
+                node.osc.frequency.setTargetAtTime(35 + speedRatio * 90, state.audioCtx.currentTime, 0.1);
+                node.filter.frequency.setTargetAtTime(90 + speedRatio * 300, state.audioCtx.currentTime, 0.1);
+            } else {
+                node.gain.gain.setTargetAtTime(0.0, state.audioCtx.currentTime, 0.2);
+            }
+        }
+
+        // --- Build Player (Stickman/Spartan Placeholder) ---
+        function createPlayer() {
+            const playerGroup = new THREE.Group();
+
+            // Main Body/Capsule
+            const bodyGeo = new THREE.CylinderGeometry(0.4, 0.4, 1.6, 12);
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: 0x1e4620, // Spartan Green
+                roughness: 0.4,
+                metalness: 0.7
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.8;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            playerGroup.add(body);
+
+            // Visor (Helmet feature)
+            const visorGeo = new THREE.BoxGeometry(0.5, 0.2, 0.3);
+            const visorMat = new THREE.MeshStandardMaterial({
+                color: 0xffa500, // Gold/Orange Visor
+                roughness: 0.1,
+                metalness: 0.9,
+                emissive: 0xff8c00,
+                emissiveIntensity: 0.5
+            });
+            const visor = new THREE.Mesh(visorGeo, visorMat);
+            visor.position.set(0, 1.3, 0.3);
+            playerGroup.add(visor);
+
+            // Simple Stickman joints for running animation
+            const limbMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+            
+            const leftLegGeo = new THREE.BoxGeometry(0.15, 0.7, 0.15);
+            const leftLeg = new THREE.Mesh(leftLegGeo, limbMat);
+            leftLeg.position.set(-0.2, 0.35, 0);
+            leftLeg.castShadow = true;
+            playerGroup.add(leftLeg);
+
+            const rightLegGeo = new THREE.BoxGeometry(0.15, 0.7, 0.15);
+            const rightLeg = new THREE.Mesh(rightLegGeo, limbMat);
+            rightLeg.position.set(0.2, 0.35, 0);
+            rightLeg.castShadow = true;
+            playerGroup.add(rightLeg);
+
+            scene.add(playerGroup);
+            state.player.mesh = playerGroup;
+            state.player.position.copy(CONFIG.spawnPoint);
+            state.player.mesh.position.copy(CONFIG.spawnPoint);
+
+            return { leftLeg, rightLeg };
+        }
+        const playerLimbs = createPlayer();
+
+        // --- Build Vehicle Placeholder (Warthog-inspired Sci-Fi Buggy) ---
+        function createVehicle() {
+            const vehicleGroup = new THREE.Group();
+
+            // Main Chassis
+            const chassisGeo = new THREE.BoxGeometry(1.8, 0.6, 3.6);
+            const chassisMat = new THREE.MeshStandardMaterial({
+                color: 0x2e4a3e, // Military Olive
+                roughness: 0.5,
+                metalness: 0.6
+            });
+            const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+            chassis.position.y = 0.5;
+            chassis.castShadow = true;
+            chassis.receiveShadow = true;
+            vehicleGroup.add(chassis);
+
+            // Windshield / Cabin
+            const cabinGeo = new THREE.BoxGeometry(1.4, 0.7, 1.4);
+            const cabinMat = new THREE.MeshStandardMaterial({
+                color: 0x00f0ff,
+                transparent: true,
+                opacity: 0.4,
+                roughness: 0.1,
+                metalness: 0.9
+            });
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(0, 1.1, -0.2);
+            cabin.castShadow = true;
+            vehicleGroup.add(cabin);
+
+            // Glowing Thruster Pipes
+            const pipeGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.8, 8);
+            const pipeMat = new THREE.MeshStandardMaterial({
+                color: 0x333333,
+                metalness: 0.9,
+                roughness: 0.2
+            });
+            const leftPipe = new THREE.Mesh(pipeGeo, pipeMat);
+            leftPipe.rotation.x = Math.PI / 2;
+            leftPipe.position.set(-0.6, 0.4, -1.8);
+            vehicleGroup.add(leftPipe);
+
+            const rightPipe = new THREE.Mesh(pipeGeo, pipeMat);
+            rightPipe.rotation.x = Math.PI / 2;
+            rightPipe.position.set(0.6, 0.4, -1.8);
+            vehicleGroup.add(rightPipe);
+
+            // Thruster Glow
+            const glowGeo = new THREE.SphereGeometry(0.12, 8, 8);
+            const glowMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+            const leftGlow = new THREE.Mesh(glowGeo, glowMat);
+            leftGlow.position.set(-0.6, 0.4, -2.2);
+            vehicleGroup.add(leftGlow);
+            const rightGlow = new THREE.Mesh(glowGeo, glowMat);
+            rightGlow.position.set(0.6, 0.4, -2.2);
+            vehicleGroup.add(rightGlow);
+
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 16);
+            const wheelMat = new THREE.MeshStandardMaterial({
+                color: 0x111111,
+                roughness: 0.9
+            });
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const wheelPositions = [
+                [-1.0, 0.2, 1.1],  // Front Left
+                [1.0, 0.2, 1.1],   // Front Right
+                [-1.0, 0.2, -1.1], // Rear Left
+                [1.0, 0.2, -1.1]   // Rear Right
+            ];
+
+            const wheels = [];
+            wheelPositions.forEach((pos, idx) => {
+                const wheelPivot = new THREE.Group();
+                wheelPivot.position.set(pos[0], pos[1], pos[2]);
+
+                const wheelMesh = new THREE.Mesh(wheelGeo, wheelMat);
+                wheelMesh.castShadow = true;
+                wheelPivot.add(wheelMesh);
+
+                vehicleGroup.add(wheelPivot);
+                wheels.push(wheelPivot); // We steer the front wheels (indices 0 and 1)
+            });
+
+            scene.add(vehicleGroup);
+            state.vehicle.mesh = vehicleGroup;
+            state.vehicle.wheels = wheels;
+
+            // Set initial vehicle placement
+            state.vehicle.mesh.position.copy(state.vehicle.position);
+
+            return vehicleGroup;
+        }
+        createVehicle();
+
+        // --- Fallback Scene Generation (When GLB model is not present/fails) ---
+        function createFallbackScene() {
+            document.getElementById('map-status').innerText = "Procedural Arena";
+            document.getElementById('map-status').style.color = "#00f0ff";
+
+            // Metallic Central Platform (Spawn Area)
+            const platGeo = new THREE.CylinderGeometry(15, 16, 3, 32);
+            const platMat = new THREE.MeshStandardMaterial({
+                color: 0x223344,
+                roughness: 0.2,
+                metalness: 0.8
+            });
+            const platform = new THREE.Mesh(platGeo, platMat);
+            platform.position.set(0, 1.5, 0);
+            platform.receiveShadow = true;
+            platform.castShadow = true;
+            scene.add(platform);
+            state.collidables.push(platform);
+
+            // High-tech glowing ring in the center
+            const ringGeo = new THREE.RingGeometry(12, 12.5, 32);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 3.01;
+            scene.add(ring);
+
+            // Outer ring wall / Sci-fi pillars
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const pillarGeo = new THREE.BoxGeometry(2, 8, 2);
+                const pillarMat = new THREE.MeshStandardMaterial({ color: 0x112233, metalness: 0.7, roughness: 0.3 });
+                const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+                pillar.position.set(Math.cos(angle) * 14, 5.5, Math.sin(angle) * 14);
+                pillar.castShadow = true;
+                pillar.receiveShadow = true;
+                scene.add(pillar);
+                state.collidables.push(pillar);
+            }
+
+            // Sloped Ramps leading down to terrain level
+            const rampGeo = new THREE.BoxGeometry(6, 1, 20);
+            const rampMat = new THREE.MeshStandardMaterial({ color: 0x1a2535, roughness: 0.5 });
+            
+            const ramp1 = new THREE.Mesh(rampGeo, rampMat);
+            ramp1.position.set(0, -1.5, 20);
+            ramp1.rotation.x = 0.25; // Slope downward
+            ramp1.receiveShadow = true;
+            ramp1.castShadow = true;
+            scene.add(ramp1);
+            state.collidables.push(ramp1);
+
+            // Large bumpy ground terrain to test hills/slopes
+            const terrainGeo = new THREE.PlaneGeometry(300, 300, 40, 40);
+            terrainGeo.rotateX(-Math.PI / 2);
+            
+            // Deform terrain to create hills and valleys
+            const posAttr = terrainGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+                // Simple sine/cosine waves for smooth rolling landscape
+                const y = Math.sin(x * 0.03) * Math.cos(z * 0.03) * 6.0 - 5.0;
+                posAttr.setY(i, y);
+            }
+            terrainGeo.computeVertexNormals();
+
+            const terrainMat = new THREE.MeshStandardMaterial({
+                color: 0x08121e,
+                roughness: 0.9,
+                metalness: 0.1,
+                flatShading: true
+            });
+            const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+            terrain.receiveShadow = true;
+            scene.add(terrain);
+            state.collidables.push(terrain);
+
+            // Set spawn safely
+            CONFIG.spawnPoint.set(0, 4, 0);
+            state.player.position.copy(CONFIG.spawnPoint);
+            state.vehicle.position.set(0, 4, 18);
+        }
+
+        // --- Main Asset Loader (GLTF) ---
+        const loader = new THREE.GLTFLoader();
+        let terrainLoaded = false;
+
+        document.getElementById('loader-status').innerText = "Scanning Local Directory...";
+
+        loader.load(
+            './halo_3maps-campaigne3.glb',
+            function (gltf) {
+                // Successfully loaded GLTF
+                const model = gltf.scene;
+                scene.add(model);
+
+                document.getElementById('map-status').innerText = "Campaign E3 GLB";
+                document.getElementById('map-status').style.color = "#00ff66";
+
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                        // Add to list of collidables
+                        state.collidables.push(child);
+                    }
+                });
+
+                terrainLoaded = true;
+                completeInitialization();
+            },
+            function (xhr) {
+                if (xhr.total > 0) {
+                    const percent = Math.round((xhr.loaded / xhr.total) * 100);
+                    document.getElementById('loader-status').innerText = `Downloading GLTF: ${percent}%`;
+                }
+            },
+            function (error) {
+                console.warn("GLTF 'halo_3maps-campaigne3.glb' not found in root. Generating high-performance fallback arena.");
+                createFallbackScene();
+                terrainLoaded = true;
+                completeInitialization();
+            }
+        );
+
+        function completeInitialization() {
+            // Hide loader
+            const loaderDiv = document.getElementById('loader');
+            loaderDiv.style.opacity = '0';
+            setTimeout(() => {
+                loaderDiv.style.display = 'none';
+                document.getElementById('click-to-play').style.display = 'flex';
+            }, 500);
+        }
+
+        // --- Controls & Pointer Lock Handling ---
+        const clickPlayScreen = document.getElementById('click-to-play');
+        clickPlayScreen.addEventListener('click', () => {
+            container.requestPointerLock();
+            initAudio();
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === container) {
+                clickPlayScreen.style.display = 'none';
+            } else {
+                clickPlayScreen.style.display = 'flex';
+            }
+        });
+
+        // Mouse look input
+        document.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement !== container) return;
+            
+            const sensitivity = 0.0025;
+            state.camera.yaw -= e.movementX * sensitivity;
+            state.camera.pitch -= e.movementY * sensitivity;
+
+            // Clamp pitch to avoid flipping upside down
+            state.camera.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 4, state.camera.pitch));
+        });
+
+        // Keyboard inputs
+        window.addEventListener('keydown', (e) => {
+            state.keys[e.key.toLowerCase()] = true;
+
+            // Enter / Exit Vehicle trigger
+            if (e.key.toLowerCase() === 'e') {
+                toggleVehicleState();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            state.keys[e.key.toLowerCase()] = false;
+        });
+
+        // Toggle Driver Seat
+        function toggleVehicleState() {
+            if (state.mode === 'foot') {
+                // Check distance to vehicle
+                const dist = state.player.position.distanceTo(state.vehicle.mesh.position);
+                if (dist < 4.0) {
+                    state.mode = 'driving';
+                    document.getElementById('mode-val').innerText = "DRIVING";
+                    document.getElementById('mode-val').style.color = "#ffa500";
+                    document.getElementById('speedometer-panel').style.display = 'block';
+                    state.player.mesh.visible = false; // Hide player inside vehicle
+                }
+            } else {
+                // Exit vehicle: Spawn player slightly to the left of the vehicle
+                state.mode = 'foot';
+                document.getElementById('mode-val').innerText = "FOOT";
+                document.getElementById('mode-val').style.color = "#00ff66";
+                document.getElementById('speedometer-panel').style.display = 'none';
+                
+                const exitOffset = new THREE.Vector3(-2, 1, 0).applyQuaternion(state.vehicle.mesh.quaternion);
+                state.player.position.copy(state.vehicle.mesh.position).add(exitOffset);
+                state.player.velocity.set(0, 0, 0);
+                state.player.mesh.visible = true;
+            }
+        }
+
+        // --- Physics & Collision Resolvers ---
+        const downRay = new THREE.Raycaster();
+        const sideRay = new THREE.Raycaster();
+        const downVector = new THREE.Vector3(0, -1, 0);
+
+        function getTerrainHeight(pos) {
+            // Cast ray downwards from high above the position
+            const rayOrigin = new THREE.Vector3(pos.x, pos.y + 10, pos.z);
+            downRay.set(rayOrigin, downVector);
+            const intersections = downRay.intersectObjects(state.collidables, true);
+
+            if (intersections.length > 0) {
+                // Return the height of the closest intersection point
+                return {
+                    y: intersections[0].point.y,
+                    normal: intersections[0].face.normal.clone().transformDirection(intersections[0].object.matrixWorld)
+                };
+            }
+            return { y: 0, normal: new THREE.Vector3(0, 1, 0) }; // Fallback base
+        }
+
+        function checkWallCollisions(pos, moveDir, radius) {
+            if (moveDir.lengthSq() === 0) return false;
+            
+            const origin = new THREE.Vector3(pos.x, pos.y + 0.5, pos.z);
+            sideRay.set(origin, moveDir.clone().normalize());
+            const intersections = sideRay.intersectObjects(state.collidables, true);
+
+            if (intersections.length > 0 && intersections[0].distance < radius) {
+                return true; // Hit wall
+            }
+            return false;
+        }
+
+        // --- Game Loop Update Functions ---
+
+        function updatePlayer(dt) {
+            if (state.mode !== 'foot') return;
+
+            const speed = state.keys['shift'] ? CONFIG.playerSprintSpeed : CONFIG.playerSpeed;
+            const moveDir = new THREE.Vector3();
+
+            // Calculate movement direction relative to camera yaw
+            const camForward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.camera.yaw).normalize();
+            const camRight = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.camera.yaw).normalize();
+
+            if (state.keys['w'] || state.keys['arrowup']) moveDir.add(camForward);
+            if (state.keys['s'] || state.keys['arrowdown']) moveDir.add(camForward.clone().negate());
+            if (state.keys['a'] || state.keys['arrowleft']) moveDir.add(camRight.clone().negate());
+            if (state.keys['d'] || state.keys['arrowright']) moveDir.add(camRight);
+
+            moveDir.normalize();
+
+            // Horizontal Wall Collision check
+            if (checkWallCollisions(state.player.position, moveDir, CONFIG.playerRadius)) {
+                // Slide along wall or stop
+                moveDir.set(0, 0, 0);
+            }
+
+            // Apply horizontal movement
+            state.player.velocity.x = moveDir.x * speed;
+            state.player.velocity.z = moveDir.z * speed;
+
+            // Apply gravity
+            state.player.velocity.y -= CONFIG.gravity * dt;
+
+            // Update temporary position
+            state.player.position.addScaledVector(state.player.velocity, dt);
+
+            // Ground/Terrain Collision
+            const terrain = getTerrainHeight(state.player.position);
+            
+            if (state.player.position.y <= terrain.y) {
+                state.player.position.y = terrain.y;
+                state.player.velocity.y = 0;
+                state.player.onGround = true;
+            } else {
+                state.player.onGround = false;
+            }
+
+            // Jump handling
+            if (state.keys[' '] && state.player.onGround) {
+                state.player.velocity.y = CONFIG.playerJumpForce;
+                state.player.onGround = false;
+                playJumpSound();
+            }
+
+            // Rotate player mesh to face movement direction or camera
+            if (moveDir.lengthSq() > 0) {
+                const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+                state.player.rotationY = targetAngle;
+            }
+            state.player.mesh.rotation.y = state.player.rotationY;
+
+            // Simple Limb swing animation when moving
+            if (moveDir.lengthSq() > 0 && state.player.onGround) {
+                const wave = Math.sin(Date.now() * 0.015);
+                playerLimbs.leftLeg.rotation.x = wave * 0.6;
+                playerLimbs.rightLeg.rotation.x = -wave * 0.6;
+            } else {
+                playerLimbs.leftLeg.rotation.x = 0;
+                playerLimbs.rightLeg.rotation.x = 0;
+            }
+
+            // Apply position to mesh
+            state.player.mesh.position.copy(state.player.position);
+        }
+
+        function updateVehicle(dt) {
+            // Simple driving physics
+            if (state.mode === 'driving') {
+                // Steer
+                if (state.keys['a'] || state.keys['arrowleft']) {
+                    state.vehicle.steering = Math.min(state.vehicle.steering + dt * 4.0, 0.5);
+                } else if (state.keys['d'] || state.keys['arrowright']) {
+                    state.vehicle.steering = Math.max(state.vehicle.steering - dt * 4.0, -0.5);
+                } else {
+                    state.vehicle.steering *= 0.85; // Recenter wheels
+                }
+
+                // Accelerate / Reverse
+                if (state.keys['w'] || state.keys['arrowup']) {
+                    state.vehicle.speed = Math.min(state.vehicle.speed + CONFIG.vehicleAcceleration * dt, CONFIG.vehicleMaxSpeed);
+                } else if (state.keys['s'] || state.keys['arrowdown']) {
+                    state.vehicle.speed = Math.max(state.vehicle.speed - CONFIG.vehicleAcceleration * dt, -CONFIG.vehicleMaxSpeed * 0.5);
+                } else {
+                    // Friction/Deceleration
+                    if (state.vehicle.speed > 0) {
+                        state.vehicle.speed = Math.max(state.vehicle.speed - CONFIG.vehicleDeceleration * dt, 0);
+                    } else if (state.vehicle.speed < 0) {
+                        state.vehicle.speed = Math.min(state.vehicle.speed + CONFIG.vehicleDeceleration * dt, 0);
+                    }
+                }
+
+                // Apply steering to heading
+                state.vehicle.heading += state.vehicle.steering * (state.vehicle.speed / CONFIG.vehicleMaxSpeed) * CONFIG.vehicleSteeringSpeed * dt;
+
+                // Move Vehicle along heading
+                const forwardVec = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), state.vehicle.heading);
+                state.vehicle.position.addScaledVector(forwardVec, state.vehicle.speed * dt);
+
+                // Update wheel animations
+                state.vehicle.wheels[0].rotation.y = state.vehicle.steering; // Front left steer
+                state.vehicle.wheels[1].rotation.y = state.vehicle.steering; // Front right steer
+
+                state.vehicle.wheels.forEach(wheel => {
+                    wheel.children[0].rotation.x += (state.vehicle.speed * dt * 2.0); // Spin wheels
+                });
+
+                // Update UI Speedometer
+                const speedKmh = Math.round(Math.abs(state.vehicle.speed) * 3.6);
+                document.getElementById('speed-val').innerText = `${speedKmh} KM/H`;
+                
+                // Update engine sound pitch
+                playEngineSound(Math.abs(state.vehicle.speed) / CONFIG.vehicleMaxSpeed);
+            } else {
+                // Slowly bring engine sound to silent
+                playEngineSound(0);
+                // Apply simple friction when empty
+                state.vehicle.speed *= 0.95;
+            }
+
+            // Align vehicle to terrain height and slope normal
+            const terrain = getTerrainHeight(state.vehicle.position);
+            state.vehicle.position.y = terrain.y;
+
+            // Set Position
+            state.vehicle.mesh.position.copy(state.vehicle.position);
+
+            // Orient vehicle along terrain normal & heading rotation
+            const dummyQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), state.vehicle.heading);
+            const normal = terrain.normal;
+            const up = new THREE.Vector3(0, 1, 0);
+            const alignQuat = new THREE.Quaternion().setFromUnitVectors(up, normal);
+
+            state.vehicle.mesh.quaternion.copy(alignQuat).multiply(dummyQuat);
+        }
+
+        function updateCamera() {
+            // Targets camera should track
+            const target = state.mode === 'driving' ? state.vehicle.mesh.position : state.player.position;
+            const targetHeight = state.mode === 'driving' ? 1.0 : CONFIG.playerHeight * 0.75;
+
+            // Calculate offset based on camera yaw/pitch angles
+            const offset = new THREE.Vector3(0, 0, state.camera.distance);
+            offset.applyAxisAngle(new THREE.Vector3(1, 0, 0), state.camera.pitch);
+            offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), state.camera.yaw);
+
+            const targetCamPos = target.clone().add(new THREE.Vector3(0, targetHeight, 0)).add(offset);
+            
+            // Smooth Camera follow (lerp)
+            camera.position.lerp(targetCamPos, 0.15);
+            
+            // Look at target center
+            const lookTarget = target.clone().add(new THREE.Vector3(0, targetHeight, 0));
+            camera.lookAt(lookTarget);
+        }
+
+        function checkActionPrompts() {
+            // Check distance to vehicle to show board prompt
+            if (state.mode === 'foot') {
+                const dist = state.player.position.distanceTo(state.vehicle.mesh.position);
+                if (dist < 4.0) {
+                    document.getElementById('action-prompt').style.display = 'block';
+                } else {
+                    document.getElementById('action-prompt').style.display = 'none';
+                }
+            } else {
+                document.getElementById('action-prompt').style.display = 'none';
+            }
+        }
+
+        // --- Main Game Loop ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.1); // Cap dt to avoid massive physics jumps
+
+            if (terrainLoaded) {
+                updatePlayer(dt);
+                updateVehicle(dt);
+                updateCamera();
+                checkActionPrompts();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Window Resize Handling ---
+        window.addEventListener('resize', onWindowResize, false);
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Run Loop
+        animate();
+
+    </script>
+</body>
+</html>
